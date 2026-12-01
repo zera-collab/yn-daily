@@ -70,6 +70,12 @@ export default function AdminReportsPage() {
         setLoadingMore(false);
     };
 
+    // 退職者の過去の日報も絞り込めるよう選択肢には残すが、有効なユーザーを先に出す
+    const userOptions = useMemo(() => [
+        ...users.filter((u) => u.is_active).map((u) => ({ id: u.id, label: u.name })),
+        ...users.filter((u) => !u.is_active).map((u) => ({ id: u.id, label: `${u.name}（無効）` })),
+    ], [users]);
+
     // 未処理（提出済み・差し戻し依頼中）を先頭に。読み込み済みの範囲内で並べ替える
     const sortedReports = useMemo(
         () => [...reports].sort((a, b) => Number(isPending(b.status)) - Number(isPending(a.status))),
@@ -166,7 +172,7 @@ export default function AdminReportsPage() {
                         <select value={filterUser} onChange={(e) => setFilterUser(e.target.value)}
                             className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all">
                             <option value="">全員</option>
-                            {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                            {userOptions.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
                         </select>
                     </div>
                     <div>

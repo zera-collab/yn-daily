@@ -27,6 +27,8 @@ export default function AdminUsersPage() {
     const [saving, setSaving] = useState(false);
 
     // 新規ユーザー用
+    // 退職者などの無効アカウントは既定で隠す（データは消さずに一覧から外すだけ）
+    const [showInactive, setShowInactive] = useState(false);
     const [showAddForm, setShowAddForm] = useState(false);
     const [newUserName, setNewUserName] = useState('');
     const [newEmployeeCode, setNewEmployeeCode] = useState('');
@@ -195,6 +197,35 @@ export default function AdminUsersPage() {
         }
     };
 
+    const handleDeleteUser = async (target: UserRow) => {
+        if (!confirm(
+            `${target.name} のアカウントを完全に削除しますか？\n\n`
+            + 'この操作は取り消せません。\n'
+            + '日報や給与明細が紐づいている場合は削除されず、理由が表示されます。'
+        )) return;
+
+        setSaving(true);
+        try {
+            const res = await fetch('/api/admin/delete-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId: target.id })
+            });
+            const data = await res.json();
+            if (data.error) throw new Error(data.error);
+
+            alert(`${data.name} を削除しました`);
+            fetchData();
+        } catch (err) {
+            alert(errorMessage(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const inactiveCount = users.filter((u) => !u.is_active).length;
+    const visibleUsers = showInactive ? users : users.filter((u) => u.is_active);
+
     if (authLoading) {
         return (
             <div className="flex justify-center py-20">
@@ -223,7 +254,20 @@ export default function AdminUsersPage() {
     return (
         <div className="animate-fade-in max-w-5xl mx-auto">
             <div className="flex items-center justify-between mb-8">
-                <h1 className="text-2xl font-bold text-slate-800 font-inter">ユーザー管理</h1>
+                <div className="flex items-center gap-4">
+                    <h1 className="text-2xl font-bold text-slate-800 font-inter">ユーザー管理</h1>
+                    {inactiveCount > 0 && (
+                        <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-500 hover:text-slate-700 transition-all">
+                            <input
+                                type="checkbox"
+                                checked={showInactive}
+                                onChange={(e) => setShowInactive(e.target.checked)}
+                                className="w-4 h-4 rounded border-slate-300 accent-blue-600"
+                            />
+                            無効も表示（{inactiveCount}）
+                        </label>
+                    )}
+                </div>
                 <button
                     onClick={() => {
                         setShowAddForm(!showAddForm);
@@ -355,11 +399,13 @@ export default function AdminUsersPage() {
                                         データの取得にエラーが発生しました: {fetchError}
                                     </td>
                                 </tr>
-                            ) : users.length === 0 ? (
+                            ) : visibleUsers.length === 0 ? (
                                 <tr>
-                                    <td colSpan={6} className="px-6 py-12 text-center text-slate-500">ユーザーがいません</td>
+                                    <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
+                                        {users.length > 0 ? '有効なユーザーがいません（「無効も表示」で確認できます）' : 'ユーザーがいません'}
+                                    </td>
                                 </tr>
-                            ) : users.map((u) => (
+                            ) : visibleUsers.map((u) => (
                                 <tr key={u.id} className={`hover:bg-white/5 transition-all ${!u.is_active ? 'opacity-50 grayscale-[0.5]' : ''}`}>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-3">
@@ -487,6 +533,17 @@ export default function AdminUsersPage() {
                                                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                                         )}
                                                     </button>
+                                                    {/* 完全削除は無効アカウントのみ。日報・明細が紐づく場合はサーバー側で拒否される */}
+                                                    {!u.is_active && (
+                                                        <button
+                                                            onClick={() => handleDeleteUser(u)}
+                                                            disabled={saving}
+                                                            title="完全に削除（日報・明細が無い場合のみ）"
+                                                            className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-red-100 hover:text-red-600 transition-all disabled:opacity-50"
+                                                        >
+                                                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                        </button>
+                                                    )}
                                                 </>
                                             )}
                                         </div>

@@ -90,6 +90,13 @@ export default function AdminPayrollPage() {
         };
     };
 
+    // 無効アカウント（退職者など）は原則隠す。
+    // ただしその月に承認済みの日報があるなら、退職月の未払いを見落とさないよう残す。
+    const visibleUsers = users.filter(
+        (user) => user.is_active || (reportsByUser[user.id]?.length ?? 0) > 0
+    );
+    const hiddenInactiveCount = users.length - visibleUsers.length;
+
     const handleMonthChange = (newMonth: string) => {
         setMonth(newMonth);
         router.push(`/admin/payroll?month=${newMonth}`);
@@ -132,7 +139,7 @@ export default function AdminPayrollPage() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {users.map((user) => {
+                                {visibleUsers.map((user) => {
                                     const reports = reportsByUser[user.id] || [];
                                     const calc = calculateUserPay(user, reports);
                                     return (
@@ -145,6 +152,14 @@ export default function AdminPayrollPage() {
                                                     <div>
                                                         <div className="flex items-center gap-1.5">
                                                             <p className="text-sm font-semibold text-slate-800">{user.name}</p>
+                                                            {!user.is_active && (
+                                                                <span
+                                                                    title="無効化済みのアカウントですが、この月に承認済みの日報があるため表示しています。"
+                                                                    className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-500/10 border border-slate-400/30 text-slate-500"
+                                                                >
+                                                                    無効
+                                                                </span>
+                                                            )}
                                                             {!payslips[user.id] && (
                                                                 <span
                                                                     title="この月の明細がまだ保存されていません。雑費などの調整は反映されていません。"
@@ -185,6 +200,11 @@ export default function AdminPayrollPage() {
                             </tbody>
                         </table>
                     </div>
+                    {hiddenInactiveCount > 0 && (
+                        <p className="px-4 py-3 border-t border-slate-100 text-xs text-slate-500">
+                            この月に勤務実績のない無効アカウント {hiddenInactiveCount} 件を非表示にしています。
+                        </p>
+                    )}
                 </div>
             )}
         </div>
