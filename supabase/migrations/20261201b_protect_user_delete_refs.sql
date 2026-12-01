@@ -52,3 +52,40 @@ DROP TRIGGER IF EXISTS prevent_user_delete_with_history ON public.users;
 CREATE TRIGGER prevent_user_delete_with_history
   BEFORE DELETE ON public.users
   FOR EACH ROW EXECUTE FUNCTION public.prevent_user_delete_with_history();
+
+
+-- ------------------------------------------------------------
+-- ユーザーごとの「削除をブロックしている参照」の件数を返す
+--
+-- 管理画面で削除ボタンを出し分けるために使う。
+-- PostgREST は集計関数（group by）を禁止しているため、
+-- 画面側で全件取得して数えるのではなく DB 側でまとめて数える。
+-- ------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.user_delete_blockers()
+RETURNS TABLE (
+  user_id          UUID,
+  reports          BIGINT,
+  payslips         BIGINT,
+  approvals        BIGINT,
+  created_payslips BIGINT
+)
+AS $$
+BEGIN
+  IF NOT public.check_is_admin() THEN
+    RAISE EXCEPTION '管理者権限が必要です' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  RETURN QUERY
+    SELECT
+      u.id,
+      (SELECT count(*) FROM public.daily_reports r WHERE r.user_id     = u.id),
+      (SELECT count(*) FROM public.payslips      p WHERE p.user_id     = u.id),
+      (SELECT count(*) FROM public.daily_reports r WHERE r.approved_by = u.id),
+      (SELECT count(*) FROM public.payslips      p WHERE p.created_by  = u.id)
+    FROM public.users u;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+REVOKE EXECUTE ON FUNCTION public.user_delete_blockers() FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION public.user_delete_blockers() TO authenticated;

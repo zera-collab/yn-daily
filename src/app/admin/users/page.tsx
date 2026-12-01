@@ -8,6 +8,34 @@ import { User, Company, Role } from '@/lib/types'; // Assuming Company type is a
 
 type UserRow = User & { companies?: Company | null };
 
+/** user_delete_blockers() が返す、削除をブロックしている参照の件数 */
+type DeleteBlockers = {
+    user_id: string;
+    reports: number;
+    payslips: number;
+    approvals: number;
+    created_payslips: number;
+};
+
+/**
+ * 削除できない理由を返す。削除可能なら null。
+ * サーバー側（/api/admin/delete-user と DB トリガー）と同じ判定を画面でも行い、
+ * 押しても失敗するだけのボタンを無効化するために使う。
+ */
+function deleteBlockReason(u: UserRow, b: DeleteBlockers | undefined): string | null {
+    if (u.is_active) return '有効なアカウントは削除できません。先に無効化してください。';
+    if (!b) return null;
+
+    const parts: string[] = [];
+    if (b.reports > 0) parts.push(`日報 ${b.reports} 件`);
+    if (b.payslips > 0) parts.push(`給与明細 ${b.payslips} 件`);
+    if (b.approvals > 0) parts.push(`承認した日報 ${b.approvals} 件`);
+    if (b.created_payslips > 0) parts.push(`作成した給与明細 ${b.created_payslips} 件`);
+
+    if (parts.length === 0) return null;
+    return `${parts.join('・')}が紐づいているため削除できません`;
+}
+
 const errorMessage = (err: unknown) =>
     err instanceof Error ? err.message : '予期しないエラーが発生しました';
 
@@ -29,6 +57,8 @@ export default function AdminUsersPage() {
     // 新規ユーザー用
     // 退職者などの無効アカウントは既定で隠す（データは消さずに一覧から外すだけ）
     const [showInactive, setShowInactive] = useState(false);
+    // ユーザーID -> 削除をブロックしている参照の件数。取得できなかった場合は null
+    const [blockers, setBlockers] = useState<Record<string, DeleteBlockers> | null>({});
     const [showAddForm, setShowAddForm] = useState(false);
     const [newUserName, setNewUserName] = useState('');
     const [newEmployeeCode, setNewEmployeeCode] = useState('');
@@ -75,6 +105,19 @@ export default function AdminUsersPage() {
         if (compError) {
             console.error('Companies fetch error:', compError);
             if (!userError) setFetchError(compError.message);
+        }
+
+        // 削除ボタンの出し分けに使う参照件数。
+        // 取得できなくても一覧は表示できるので、失敗してもエラーにはしない
+        // （その場合は削除を押せるが、サーバー側で止まる）
+        const { data: blockerData, error: blockerError } = await supabase.rpc('user_delete_blockers');
+        if (blockerError) {
+            console.error('Delete blockers fetch error:', blockerError);
+            setBlockers(null);
+        } else {
+            const map: Record<string, DeleteBlockers> = {};
+            for (const b of (blockerData || []) as DeleteBlockers[]) map[b.user_id] = b;
+            setBlockers(map);
         }
 
         const usersList = userData || [];
@@ -223,7 +266,11 @@ export default function AdminUsersPage() {
         }
     };
 
-    const inactiveCount = users.filter((u) => !u.is_active).length;
+    const inactiveUsers = users.filter((u) => !u.is_active);
+    const inactiveCount = inactiveUsers.length;
+    const deletableCount = inactiveUsers.filter(
+        (u) => deleteBlockReason(u, blockers?.[u.id]) === null
+    ).length;
     const visibleUsers = showInactive ? users : users.filter((u) => u.is_active);
 
     if (authLoading) {
@@ -264,7 +311,7 @@ export default function AdminUsersPage() {
                                 onChange={(e) => setShowInactive(e.target.checked)}
                                 className="w-4 h-4 rounded border-slate-300 accent-blue-600"
                             />
-                            無効も表示（{inactiveCount}）
+                            無効も表示（{inactiveCount}{blockers && `／削除可 ${deletableCount}`}）
                         </label>
                     )}
                 </div>
@@ -533,13 +580,15 @@ export default function AdminUsersPage() {
                                                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                                         )}
                                                     </button>
-                                                    {/* 完全削除は無効アカウントのみ。日報・明細が紐づく場合はサーバー側で拒否される */}
+                                                    {/* 完全削除は無効アカウントのみ。
+                                                        紐づくデータがある場合はボタンをグレーアウトし、理由を tooltip に出す
+                                                        （サーバー側と DB トリガーでも同じ判定をしている） */}
                                                     {!u.is_active && (
                                                         <button
                                                             onClick={() => handleDeleteUser(u)}
-                                                            disabled={saving}
-                                                            title="完全に削除（日報・明細が無い場合のみ）"
-                                                            className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-red-100 hover:text-red-600 transition-all disabled:opacity-50"
+                                                            disabled={saving || deleteBlockReason(u, blockers?.[u.id]) !== null}
+                                                            title={deleteBlockReason(u, blockers?.[u.id]) ?? '完全に削除'}
+                                                            className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-red-100 hover:text-red-600 transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-slate-100 disabled:hover:text-slate-500"
                                                         >
                                                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                                                         </button>
