@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { User, DailyReport, Payslip, formatMinutes, getMonthRange } from '@/lib/types';
+import ScrollHint from '@/components/ScrollHint';
 
 // ブラウザ用クライアントはモジュールスコープで1つだけ生成する
 // （毎レンダー作り直すと useEffect の依存が毎回変わってしまうため）
@@ -123,8 +124,9 @@ export default function AdminPayrollPage() {
                 </div>
             ) : (
                 <div className="glass rounded-2xl overflow-hidden border border-slate-200">
-                    <div className="overflow-x-auto">
-                        <table className="w-full">
+                    <ScrollHint />
+<div className="overflow-x-auto">
+                        <table className="w-full data-table">
                             <thead>
                                 <tr className="bg-slate-50 border-b border-slate-100">
                                     <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">従業員</th>

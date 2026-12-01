@@ -109,3 +109,20 @@ body {
   border-top: 1px solid var(--border);
   z-index: 50;
 }
+/*
+ * 一覧テーブル（管理画面）
+ *
+ * overflow-x-auto の中で table に w-full だけを指定すると、テーブルが
+ * コンテナ幅に押し込められるため横スクロールが発生せず、スマホでは
+ * 各セルが1文字ずつ折り返されて縦書きのようになってしまう。
+ * min-width: max-content で内容に必要な幅を確保し、はみ出した分を
+ * 親の overflow-x-auto にスクロールさせる。
+ */
+.data-table {
+  min-width: max-content;
+}
+
+.data-table th,
+.data-table td {
+  white-space: nowrap;
+}

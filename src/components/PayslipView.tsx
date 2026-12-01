@@ -133,6 +133,20 @@ export default function PayslipView({ data }: { data: PayslipData }) {
         .noteBlock { margin-top: 24px; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
         .footer { margin-top: 40px; color: #9ca3af; font-size: 12px; text-align: right; border-top: 1px solid #f3f4f6; padding-top: 16px; }
 
+        /* スマホ幅。印刷時は下の @media print が A4 前提で上書きするので影響しない */
+        @media (max-width: 640px) {
+          .pageWrap { padding: 16px; }
+          .paper { padding: 20px; border-radius: 12px; }
+          .header { flex-direction: column; align-items: flex-start; gap: 8px; }
+          .title { font-size: 22px; }
+          .subtitle { font-size: 13px; }
+          .twoCol { grid-template-columns: 1fr; gap: 12px; margin-top: 18px; }
+          .table { margin-top: 18px; }
+          .tdLabel, .tdValue { padding: 10px 4px; font-size: 14px; }
+          .netRow td { font-size: 16px; }
+          .footer { margin-top: 24px; }
+        }
+
         @media print {
           .noPrint { display: none !important; }
           .pageWrap { background: white; padding: 0; }
