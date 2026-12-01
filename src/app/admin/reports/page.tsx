@@ -207,7 +207,7 @@ export default function AdminReportsPage() {
                 <div className="glass rounded-2xl overflow-hidden border border-slate-200">
                     <ScrollHint />
 <div className="overflow-x-auto">
-                        <table className="w-full data-table">
+                        <table className="w-full data-table data-table-sticky">
                             <thead>
                                 <tr className="border-b border-slate-100 bg-slate-50/50">
                                     <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">名前</th>

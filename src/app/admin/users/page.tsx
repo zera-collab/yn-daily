@@ -426,7 +426,7 @@ export default function AdminUsersPage() {
             <div className="glass rounded-2xl overflow-hidden shadow-xl border border-slate-200">
                 <ScrollHint />
 <div className="overflow-x-auto">
-                    <table className="w-full data-table border-collapse">
+                    <table className="w-full data-table data-table-sticky border-collapse">
                         <thead>
                             <tr className="bg-slate-50 text-slate-500 border-b border-slate-100">
                                 <th className="text-left px-6 py-4 text-xs font-semibold uppercase tracking-wider">社員コード / 名前</th>

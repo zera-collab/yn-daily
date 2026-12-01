@@ -126,3 +126,22 @@ body {
 .data-table td {
   white-space: nowrap;
 }
+
+/*
+ * スマホで横スクロールするテーブルの1列目（氏名・日付など）を固定する。
+ * 右の列へスクロールしても「どの行か」が分からなくならないようにする。
+ */
+@media (max-width: 640px) {
+  .data-table-sticky th:first-child,
+  .data-table-sticky td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #fff;
+    box-shadow: 1px 0 0 var(--border);
+  }
+
+  .data-table-sticky thead th:first-child {
+    background: #f8fafc;
+  }
+}

@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { User, DailyReport, Payslip, formatMinutes, getMonthRange } from '@/lib/types';
-import ScrollHint from '@/components/ScrollHint';
 
 // ブラウザ用クライアントはモジュールスコープで1つだけ生成する
 // （毎レンダー作り直すと useEffect の依存が毎回変わってしまうため）
@@ -124,8 +123,72 @@ export default function AdminPayrollPage() {
                 </div>
             ) : (
                 <div className="glass rounded-2xl overflow-hidden border border-slate-200">
-                    <ScrollHint />
-<div className="overflow-x-auto">
+                    {/* スマホ: 列が9つあり横スクロールだと氏名と支給額を同時に見られないため、
+                        1人1枚のカードにして氏名と最終支給額を並べる */}
+                    <div className="sm:hidden divide-y divide-slate-100">
+                        {visibleUsers.map((user) => {
+                            const reports = reportsByUser[user.id] || [];
+                            const calc = calculateUserPay(user, reports);
+                            return (
+                                <div key={user.id} className="p-4">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <p className="text-sm font-bold text-slate-800">{user.name}</p>
+                                                {!user.is_active && (
+                                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-500/10 border border-slate-400/30 text-slate-500">無効</span>
+                                                )}
+                                                {!payslips[user.id] && (
+                                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600">未保存</span>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-slate-500 mt-0.5">
+                                                ¥{user.hourly_rate_default.toLocaleString()}/h ・ {reports.length}日 ・ {formatMinutes(calc.totalMinutes)}
+                                            </p>
+                                        </div>
+                                        <div className="text-right shrink-0">
+                                            <p className="text-[10px] text-slate-500">最終支給額</p>
+                                            <p className="text-xl font-bold text-slate-800 font-mono leading-tight">¥{calc.finalPay.toLocaleString()}</p>
+                                        </div>
+                                    </div>
+
+                                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                                        <div className="flex justify-between gap-2">
+                                            <dt className="text-slate-500">基本報酬</dt>
+                                            <dd className="font-mono text-slate-700">¥{calc.totalPay.toLocaleString()}</dd>
+                                        </div>
+                                        <div className="flex justify-between gap-2">
+                                            <dt className="text-slate-500">調整費</dt>
+                                            <dd className={`font-mono ${calc.adjust >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                {calc.adjust >= 0 ? '+' : ''}¥{calc.adjust.toLocaleString()}
+                                            </dd>
+                                        </div>
+                                        <div className="flex justify-between gap-2">
+                                            <dt className="text-slate-500">雑費(10%)</dt>
+                                            <dd className="font-mono text-slate-500">-¥{calc.miscFee.toLocaleString()}</dd>
+                                        </div>
+                                        <div className="flex justify-between gap-2">
+                                            <dt className="text-slate-500">日払(控除)</dt>
+                                            <dd className="font-mono text-slate-500">-¥{calc.dailyPaid.toLocaleString()}</dd>
+                                        </div>
+                                    </dl>
+
+                                    <Link
+                                        href={`/admin/payslip/${user.id}/${month}`}
+                                        className="mt-3 block w-full text-center text-xs px-3 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-all"
+                                    >
+                                        明細
+                                    </Link>
+                                </div>
+                            );
+                        })}
+                        {visibleUsers.length === 0 && (
+                            <p className="p-8 text-center text-sm text-slate-500">表示するユーザーがいません</p>
+                        )}
+                    </div>
+
+                    {/* デスクトップ: 従来どおりの表 */}
+                    <div className="hidden sm:block overflow-x-auto">
                         <table className="w-full data-table">
                             <thead>
                                 <tr className="bg-slate-50 border-b border-slate-100">

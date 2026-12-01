@@ -204,7 +204,7 @@ export default function AdminPayslipPage() {
             <div className="glass rounded-2xl overflow-hidden mb-6 border border-slate-200 shadow-sm">
                 <ScrollHint />
 <div className="overflow-x-auto">
-                    <table className="w-full data-table">
+                    <table className="w-full data-table data-table-sticky">
                         <thead>
                             <tr className="bg-slate-50 border-b border-slate-100">
                                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">日付</th>
